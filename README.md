@@ -5,14 +5,14 @@ This project is part of the bachelor's thesis of Vinzent Aschir. The correspondi
 
 To initialize YOLOv3, the implementation of [[2]](#q2) was used and embetted in this project. YOLOv4 and YOLOv7 weights are also compatible with this implementation.
 
-<p align="center"><img src="https://github.com/vinzi-a/ba_thesis_aschir/blob/main/visualisation/R6_P35_5.jpg?raw=true" width="480"\></p>
+<p align="center"><img src="https://github.com/Aschir/Filopodia-YOLOv3/blob/main/visualisation/R6_P35_5.jpg?raw=true" width="480"\></p>
 
 ## Installation
 For following this souce code, clone your repository with: 
 
 ```sh
-git clone https://github.com/vinzi-a/ba_thesis_aschir.git
-cd ba_thesis_aschir
+git clone https://github.com/Aschir/Filopodia-YOLOv3.git
+cd Filopodia-YOLOv3
 ```
 Before installing all the required packages create a virtual environment:
  ```sh

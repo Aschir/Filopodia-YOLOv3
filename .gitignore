@@ -31,22 +31,12 @@ env/
 # -----------------------
 # YOLO / Training Artifacts
 # -----------------------
-checkpoints/
-weights/
-output/
 logs/
 runs/
 backup/
 
 
 # Ignore all generated labels
-data/generated/
-
-
-# -----------------------
-# Tests (optional)
-# -----------------------
-test/
 
 # -----------------------
 # Temporary / misc
