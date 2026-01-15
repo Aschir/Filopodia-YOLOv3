@@ -1,0 +1,1 @@
+./data/custom_rot/images/R2_P40_10.jpg

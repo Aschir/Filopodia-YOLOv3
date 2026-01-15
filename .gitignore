@@ -1,0 +1,56 @@
+
+# -----------------------
+# OS / Editor
+# -----------------------
+.DS_Store
+.vscode/
+.idea/
+
+# -----------------------
+# Python
+# -----------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.python-version
+
+# -----------------------
+# Environments
+# -----------------------
+.conda/
+.venv/
+env/
+
+# -----------------------
+# Jupyter
+# -----------------------
+.ipynb_checkpoints/
+
+# -----------------------
+# YOLO / Training Artifacts
+# -----------------------
+checkpoints/
+weights/
+output/
+logs/
+runs/
+backup/
+
+
+# Ignore all generated labels
+data/generated/
+
+
+# -----------------------
+# Tests (optional)
+# -----------------------
+test/
+
+# -----------------------
+# Temporary / misc
+# -----------------------
+*.tmp
+*.log
+
