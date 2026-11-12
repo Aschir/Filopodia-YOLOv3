@@ -64,6 +64,56 @@ def detect_directory(model_path, weights_path, img_path, classes, output_path,
     print(f"---- Detections were saved to: '{output_path}' ----")
 
 
+def detect_image_raw(model, image, img_size=416):
+    """Runs the model forward on one image and returns raw network predictions.
+
+    :param model: Model for inference
+    :type model: models.Darknet
+    :param image: Image to inference
+    :type image: nd.array
+    :param img_size: Size of each image dimension for yolo, defaults to 416
+    :type img_size: int, optional
+    :return: Raw network predictions for the input image batch
+    :rtype: Tensor
+    """
+    model.eval()  # Set model to evaluation mode
+
+    # Configure input
+    input_img = transforms.Compose([
+        DEFAULT_TRANSFORMS,
+        Resize(img_size)])(
+            (image, np.zeros((1, 5))))[0].unsqueeze(0)
+
+    if torch.cuda.is_available():
+        input_img = input_img.to("cuda")
+
+    with torch.no_grad():
+        raw_predictions = model(input_img)
+
+    return raw_predictions
+
+
+def filter_non_max_suppression(predictions, img_size, image_shape, conf_thres=0.5, nms_thres=0.5):
+    """Applies NMS and rescales raw predictions back to original image coordinates.
+
+    :param predictions: Raw network predictions for one image batch
+    :type predictions: Tensor
+    :param img_size: Size of each image dimension for yolo
+    :type img_size: int
+    :param image_shape: Original image shape as (height, width)
+    :type image_shape: tuple
+    :param conf_thres: Object confidence threshold, defaults to 0.5
+    :type conf_thres: float, optional
+    :param nms_thres: IOU threshold for non-maximum suppression, defaults to 0.5
+    :type nms_thres: float, optional
+    :return: Detections on the input image with rescaled coordinates
+    :rtype: Tensor
+    """
+    detections = non_max_suppression(predictions, conf_thres, nms_thres)
+    detections = rescale_boxes(detections[0], img_size, image_shape)
+    return detections
+
+
 def detect_image(model, image, img_size=416, conf_thres=0.5, nms_thres=0.5):
     """Inferences one image with model.
 
@@ -80,22 +130,8 @@ def detect_image(model, image, img_size=416, conf_thres=0.5, nms_thres=0.5):
     :return: Detections on image with each detection in the format: [x1, y1, x2, y2, confidence, class]
     :rtype: nd.array
     """
-    model.eval()  # Set model to evaluation mode
-
-    # Configure input
-    input_img = transforms.Compose([
-        DEFAULT_TRANSFORMS,
-        Resize(img_size)])(
-            (image, np.zeros((1, 5))))[0].unsqueeze(0)
-
-    if torch.cuda.is_available():
-        input_img = input_img.to("cuda")
-
-    # Get detections
-    with torch.no_grad():
-        detections = model(input_img)
-        detections = non_max_suppression(detections, conf_thres, nms_thres)
-        detections = rescale_boxes(detections[0], img_size, image.shape[:2])
+    raw_predictions = detect_image_raw(model, image, img_size=img_size)
+    detections = filter_non_max_suppression(raw_predictions, img_size, image.shape[:2], conf_thres, nms_thres)
     return detections.numpy()
 
 

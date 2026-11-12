@@ -4,6 +4,7 @@ from __future__ import division
 
 import os
 import argparse
+import csv
 import tqdm
 
 import torch
@@ -23,6 +24,31 @@ from pytorchyolo.test import _evaluate, _create_validation_data_loader
 from terminaltables import AsciiTable
 
 from torchsummary import summary
+
+
+def _append_loss_row(loss_log_path, row):
+    if loss_log_path is None:
+        return
+
+    header = [
+        "epoch",
+        "batches",
+        "avg_iou_loss",
+        "avg_obj_loss",
+        "avg_class_loss",
+        "avg_loss",
+        "last_iou_loss",
+        "last_obj_loss",
+        "last_class_loss",
+        "last_loss",
+    ]
+    file_exists = os.path.exists(loss_log_path)
+    os.makedirs(os.path.dirname(loss_log_path) or ".", exist_ok=True)
+    with open(loss_log_path, "a", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=header)
+        if not file_exists:
+            writer.writeheader()
+        writer.writerow(row)
 
 
 def _create_data_loader(img_path, batch_size, img_size, n_cpu, multiscale_training=False):
@@ -65,7 +91,8 @@ def run():
     parser.add_argument("-e", "--epochs", type=int, default=300, help="Number of epochs")
     parser.add_argument("-v", "--verbose", action='store_true', help="Makes the training more verbose")
     parser.add_argument("--n_cpu", type=int, default=8, help="Number of cpu threads to use during batch generation")
-    parser.add_argument("--pretrained_weights", type=str, help="Path to checkpoint file (.weights or .pth). Starts training from checkpoint model")
+    parser.add_argument("--pretrained_weights", type=str, help="Path to checkpoint file (.weights or .pth). Starts/resumes training from checkpoint model")
+    parser.add_argument("--start_epoch", type=int, default=0, help="Epoch already completed when resuming from --pretrained_weights")
     parser.add_argument("--checkpoint_interval", type=int, default=1, help="Interval of epochs between saving model weights")
     parser.add_argument("--evaluation_interval", type=int, default=1, help="Interval of epochs between evaluations on validation set")
     parser.add_argument("--multiscale_training", action="store_true", help="Allow multi-scale training")
@@ -74,8 +101,20 @@ def run():
     parser.add_argument("--nms_thres", type=float, default=0.5, help="Evaluation: IOU threshold for non-maximum suppression")
     parser.add_argument("--logdir", type=str, default="logs", help="Directory for training log files (e.g. for TensorBoard)")
     parser.add_argument("--seed", type=int, default=-1, help="Makes results reproducable. Set -1 to disable.")
+    parser.add_argument("--require_cuda", action="store_true", help="Fail instead of silently training on CPU when CUDA is unavailable")
+    parser.add_argument("--cudnn_benchmark", action="store_true", help="Enable cuDNN autotuning for faster fixed-shape GPU training")
+    parser.add_argument("--allow_tf32", action="store_true", help="Allow TF32 matrix/convolution kernels on supported NVIDIA GPUs")
+    parser.add_argument("--loss_log_path", type=str, help="Optional CSV path for compact per-epoch training loss logging")
     args = parser.parse_args()
     #print(f"Command line arguments: {args}")
+
+    if args.start_epoch < 0:
+        raise ValueError("--start_epoch must be >= 0")
+    if args.start_epoch > 0 and not args.pretrained_weights:
+        raise ValueError("--start_epoch requires --pretrained_weights")
+    if args.start_epoch >= args.epochs:
+        print(f"start_epoch ({args.start_epoch}) >= epochs ({args.epochs}); no training needed.")
+        return
 
     if args.seed != -1:
         provide_determinism(args.seed)
@@ -92,6 +131,26 @@ def run():
     valid_path = data_config["valid"]
     class_names = load_classes(data_config["names"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if args.require_cuda and device.type != "cuda":
+        raise RuntimeError(
+            "CUDA is not available, but --require_cuda was set. "
+            "Check GPU allocation, CUDA_VISIBLE_DEVICES, and the installed PyTorch build."
+        )
+    if device.type == "cuda":
+        torch.cuda.set_device(0)
+        torch.backends.cudnn.benchmark = bool(args.cudnn_benchmark)
+        if args.cudnn_benchmark:
+            torch.backends.cudnn.deterministic = False
+        if hasattr(torch.backends, "cuda") and hasattr(torch.backends.cuda, "matmul"):
+            torch.backends.cuda.matmul.allow_tf32 = bool(args.allow_tf32)
+        if hasattr(torch.backends, "cudnn"):
+            torch.backends.cudnn.allow_tf32 = bool(args.allow_tf32)
+        print(f"Training device: cuda:0 ({torch.cuda.get_device_name(0)})")
+        print(f"cuDNN benchmark: {torch.backends.cudnn.benchmark}")
+        print(f"cuDNN deterministic: {torch.backends.cudnn.deterministic}")
+        print(f"TF32 allowed: {args.allow_tf32}")
+    else:
+        print("Training device: cpu")
 
     # ############
     # Create model
@@ -148,11 +207,14 @@ def run():
     # skip epoch zero, because then the calculations for when to evaluate/checkpoint makes more intuitive sense
     # e.g. when you stop after 30 epochs and evaluate every 10 epochs then the evaluations happen after: 10,20,30
     # instead of: 0, 10, 20
-    for epoch in range(1, args.epochs+1):
+    for epoch in range(args.start_epoch + 1, args.epochs+1):
 
         print("\n---- Training Model ----")
 
         model.train()  # Set model to training mode
+        epoch_loss_sums = [0.0, 0.0, 0.0, 0.0]
+        epoch_loss_count = 0
+        last_loss_values = [0.0, 0.0, 0.0, 0.0]
 
         for batch_i, (_, imgs, targets) in enumerate(tqdm.tqdm(dataloader, desc=f"Training Epoch {epoch}")):
             batches_done = len(dataloader) * epoch + batch_i
@@ -163,6 +225,10 @@ def run():
             outputs = model(imgs)
 
             loss, loss_components = compute_loss(outputs, targets, model)
+            last_loss_values = [float(value) for value in loss_components[:4]]
+            for index, value in enumerate(last_loss_values):
+                epoch_loss_sums[index] += value
+            epoch_loss_count += 1
 
             loss.backward()
 
@@ -216,6 +282,24 @@ def run():
             logger.list_of_scalars_summary(tensorboard_log, batches_done)
 
             model.seen += imgs.size(0)
+
+        if epoch_loss_count > 0:
+            avg_loss_values = [value / epoch_loss_count for value in epoch_loss_sums]
+            _append_loss_row(
+                args.loss_log_path,
+                {
+                    "epoch": epoch,
+                    "batches": epoch_loss_count,
+                    "avg_iou_loss": avg_loss_values[0],
+                    "avg_obj_loss": avg_loss_values[1],
+                    "avg_class_loss": avg_loss_values[2],
+                    "avg_loss": avg_loss_values[3],
+                    "last_iou_loss": last_loss_values[0],
+                    "last_obj_loss": last_loss_values[1],
+                    "last_class_loss": last_loss_values[2],
+                    "last_loss": last_loss_values[3],
+                },
+            )
 
         # #############
         # Save progress

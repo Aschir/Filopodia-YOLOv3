@@ -1,15 +1,11 @@
 import argparse
-import torch
 from pytorchyolo import models, train
 from datetime import datetime
-import time
-import os 
-import tensorflow as tf 
+import os
 
 #for tracking the compilation time
 start_time = datetime.now()
-
-# Parse command-line arguments 
+# Parse command-line arguments
 parser = argparse.ArgumentParser()
 parser.add_argument('--model', type=str, required=True, help='Path to model config file')
 parser.add_argument('--data', type=str, required=True, help='Path to data file')
@@ -27,19 +23,16 @@ parser.add_argument('--logdir', type=str, default='logs', help='Directory for tr
 parser.add_argument('--seed', type=int, default=-1, help='Makes results reproducible. Set -1 to disable.')
 args = parser.parse_args()
 print(args)
-
 #train.run() -h
 model = models.load_model(args.model)
 model.to("cuda")
 print(f"training is running on: {next(model.parameters()).device}")
-# There is a reload of the model in pytorchyolo/train.py after calling train.run() to have specific instrucitons how to load the model we should also try out to adjust it in this file. 
-
 # Train the model
-train.run() 
+train.run()
 
 #stop the compilation time
 end_time = datetime.now()
-duration = end_time - start_time 
+duration = end_time - start_time
 
 # Calculate duration in d/h/m/s format
 days = duration.days
@@ -50,16 +43,17 @@ duration_str = f"{days}d/{hours}h/{minutes}m/{seconds}s"
 # Print the duration
 print('Duration:', duration_str)
 
-if os.path.exists("train.tmp"):
+tmp_file_path = "train.tmp"
+if os.path.exists(tmp_file_path):
     raise FileExistsError(f"The file {tmp_file_path} already exists remove it first before creating.")
 
-# Write the duration to train.tmp file to transmit the information to yolov3.ipynb for storing. 
-with open('train.tmp', 'w') as f:
+# Write the duration to train.tmp file
+with open(tmp_file_path, 'w') as f:
     f.write(duration_str)
 
 #for seing the training process with tensorboard:
-# be aware of being in the right environment: 
+# be aware of being in the right environment:
 # $ conda deactivate
-# $ poetry shell 
+# $ poetry shell
 # $ poetry run tensorboard --logdir='logs' --port=6006
-#open in browser: http://localhost:6006/   #timeseries 
+#open in browser: http://localhost:6006/   #timeseries

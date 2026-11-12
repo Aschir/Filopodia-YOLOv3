@@ -1,9 +1,0 @@
-./data/custom_rot/images/R2_P30_3.jpg
-./data/custom_rot/images/R2_P25_0.jpg
-./data/custom_rot/images/R6_P40_0.jpg
-./data/custom_rot/images/R3_P40_13.jpg
-./data/custom_rot/images/R2_P30_9.jpg
-./data/custom_rot/images/R4_P35_9.jpg
-./data/custom_rot/images/R1_P35_11.jpg
-./data/custom_rot/images/R5_P30_8.jpg
-./data/custom_rot/images/R2_P35_7.jpg

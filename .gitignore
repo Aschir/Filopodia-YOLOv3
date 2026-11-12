@@ -44,3 +44,43 @@ backup/
 *.tmp
 *.log
 
+# Private datasets: publish only explicit class-name metadata.
+/data/*
+!/data/custom/
+/data/custom/*
+!/data/custom/classes.names
+!/data/custom_philo_generated/
+/data/custom_philo_generated/*
+!/data/custom_philo_generated/classes.names
+!/data/custom_rot/
+/data/custom_rot/*
+!/data/custom_rot/classes.names
+!/data/custom_rot_resized/
+/data/custom_rot_resized/*
+!/data/custom_rot_resized/classes.names
+!/data/custom_rot_rz_mix/
+/data/custom_rot_rz_mix/*
+!/data/custom_rot_rz_mix/classes.names
+
+/ground_truth_dataset/
+
+# Generated training, prediction and optimisation artifacts.
+/checkpoints/
+/experiments/
+/optuna/
+/output/
+*.pth
+*.pt
+*.weights
+*.conv.*
+*.onnx
+/csv/*_backup_*.csv
+/csv/csv/
+/csv/custom/
+
+# Local deployment bundles, assistant files and OS metadata.
+/server_bundle_*/
+/server_bundle_*.zip
+.agents/
+.codex
+desktop.ini

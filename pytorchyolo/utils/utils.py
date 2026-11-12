@@ -9,6 +9,16 @@ import torchvision
 import numpy as np
 import subprocess
 import random
+
+if not hasattr(np, "sctypes"):
+    np.sctypes = {
+        "int": [np.int8, np.int16, np.int32, np.int64],
+        "uint": [np.uint8, np.uint16, np.uint32, np.uint64],
+        "float": [np.float16, np.float32, np.float64],
+        "complex": [np.complex64, np.complex128],
+        "others": [np.bool_, np.object_, np.bytes_, np.str_],
+    }
+
 import imgaug as ia
 
 
@@ -368,7 +378,7 @@ def non_max_suppression(prediction, conf_thres=0.25, iou_thres=0.45, classes=Non
         output[xi] = to_cpu(x[i])
 
         if (time.time() - t) > time_limit:
-            print(f'WARNING: NMS time limit {time_limit}s exceeded')
+            # NMS time limit exceeded; suppress noisy warning output.
             break  # time limit exceeded
 
     return output
